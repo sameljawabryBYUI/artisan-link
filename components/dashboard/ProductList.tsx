@@ -61,7 +61,7 @@ export default function ProductList({ products, deletingId, onDelete }: ProductL
               <Link
                 href={`/dashboard/products/${encodeURIComponent(product._id)}/edit`}
                 aria-label={`Edit ${product.title}`}
-                className="inline-flex h-9 items-center rounded-lg border border-[#d9dde4] px-3 text-sm font-semibold text-[#1b2433] hover:bg-[#f6f6f3]"
+                className="inline-flex h-9 items-center rounded-lg border border-[#d9dde4] px-3 text-sm font-semibold text-[#1b2433] hover:bg-[#f6f6f3] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#e3a62f]"
               >
                 Edit
               </Link>
@@ -70,7 +70,7 @@ export default function ProductList({ products, deletingId, onDelete }: ProductL
                 onClick={() => onDelete(product)}
                 disabled={deletingId === product._id}
                 aria-label={`Delete ${product.title}`}
-                className="inline-flex h-9 items-center rounded-lg px-3 text-sm font-semibold text-[#a23b32] hover:bg-[#a23b32]/10 disabled:cursor-wait disabled:opacity-60"
+                className="inline-flex h-9 items-center rounded-lg px-3 text-sm font-semibold text-[#a23b32] hover:bg-[#a23b32]/10 disabled:cursor-wait disabled:opacity-60 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#e3a62f]"
               >
                 {deletingId === product._id ? 'Deleting…' : 'Delete'}
               </button>
