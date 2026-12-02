@@ -11,6 +11,7 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
+    "iron-session": "^9.1.0",
     "mongoose": "^9.12.2",
     "next": "16.4.5",
     "react": "19.3.0",
