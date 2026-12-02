@@ -15,6 +15,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   state: 'Your sign-in link expired or was opened in another browser. Please try again.',
   github: "We couldn't reach GitHub to finish signing you in. Please try again.",
   config: 'GitHub sign-in is not set up on this server yet. Check the .env.local file.',
+  database: "We signed you in with GitHub but couldn't save your account. Please try again.",
 };
 
 export default function LoginPage({ searchParams }: PageProps<'/login'>) {
