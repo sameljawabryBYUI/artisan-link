@@ -5,18 +5,23 @@ const editableFields = [
   'description',
   'category',
   'country',
+  'price',
+  'imageUrl',
   'whatsapp',
   'email',
 ] as const;
 
 type EditableField = (typeof editableFields)[number];
-export type ProductInput = Partial<Record<EditableField, string>>;
+export type ProductInput = Partial<Record<Exclude<EditableField, 'price' | 'imageUrl'>, string>> & {
+  price?: number;
+  imageUrl?: string;
+};
 
 type InputResult = { ok: true; value: ProductInput } | { ok: false; response: NextResponse };
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const whatsappPattern = /^\+?[1-9]\d{6,14}$/;
-const requiredFields: EditableField[] = ['title', 'description', 'category', 'country'];
+const requiredFields: EditableField[] = ['title', 'description', 'category', 'country', 'price'];
 
 export async function readProductInput(request: Request, partial: boolean): Promise<InputResult> {
   let body: unknown;
@@ -64,6 +69,30 @@ export async function readProductInput(request: Request, partial: boolean): Prom
     }
 
     const raw = record[field];
+
+    if (field === 'price') {
+      if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 0) {
+        errors.price = 'Price must be a number that is 0 or more.';
+        continue;
+      }
+      value.price = raw;
+      continue;
+    }
+
+    if (field === 'imageUrl') {
+      if (typeof raw !== 'string') {
+        errors.imageUrl = 'This field must be a string.';
+        continue;
+      }
+      const normalized = raw.trim();
+      if (!normalized) {
+        value.imageUrl = '';
+      } else {
+        value.imageUrl = normalized;
+      }
+      continue;
+    }
+
     if (typeof raw !== 'string') {
       errors[field] = 'This field must be a string.';
       continue;

@@ -56,9 +56,12 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
     }
 
-    const email = input.value.email === undefined ? product.email : input.value.email || undefined;
+    const email =
+      input.value.email === undefined ? product.contact?.email : input.value.email || undefined;
     const whatsapp =
-      input.value.whatsapp === undefined ? product.whatsapp : input.value.whatsapp || undefined;
+      input.value.whatsapp === undefined
+        ? product.contact?.whatsapp
+        : input.value.whatsapp || undefined;
 
     if (!hasContactMethod(email, whatsapp)) {
       return NextResponse.json(
@@ -70,23 +73,35 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       );
     }
 
-    const update = { ...input.value };
+    const { email: inputEmail, whatsapp: inputWhatsapp, ...topLevelInput } = input.value;
+    const set: Record<string, unknown> = { ...topLevelInput };
     const unset: Record<string, 1> = {};
-    if (update.email === '') {
-      delete update.email;
-      unset.email = 1;
+
+    if (inputEmail !== undefined) {
+      if (inputEmail) {
+        set['contact.email'] = inputEmail;
+      } else {
+        unset['contact.email'] = 1;
+      }
     }
-    if (update.whatsapp === '') {
-      delete update.whatsapp;
-      unset.whatsapp = 1;
+    if (inputWhatsapp !== undefined) {
+      if (inputWhatsapp) {
+        set['contact.whatsapp'] = inputWhatsapp;
+      } else {
+        unset['contact.whatsapp'] = 1;
+      }
+    }
+    if (set.imageUrl === '') {
+      delete set.imageUrl;
+      unset.imageUrl = 1;
     }
 
     const updateDocument: {
-      $set?: Record<string, string>;
+      $set?: Record<string, unknown>;
       $unset?: Record<string, 1>;
       $inc: { __v: number };
     } = { $inc: { __v: 1 } };
-    if (Object.keys(update).length > 0) updateDocument.$set = update;
+    if (Object.keys(set).length > 0) updateDocument.$set = set;
     if (Object.keys(unset).length > 0) updateDocument.$unset = unset;
 
     const updatedProduct = await ProductModel.findOneAndUpdate(

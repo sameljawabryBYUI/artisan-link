@@ -32,12 +32,16 @@ export async function POST(request: Request) {
     const input = await readProductInput(request, false);
     if (!input.ok) return input.response;
 
+    const { email, whatsapp, imageUrl, ...productFields } = input.value;
     const product = await ProductModel.create({
-      ...input.value,
+      ...productFields,
+      ...(imageUrl ? { imageUrl } : {}),
       artisanId: authorization.artisanId,
       artisanName: authorization.artisanName,
-      email: input.value.email || undefined,
-      whatsapp: input.value.whatsapp || undefined,
+      contact: {
+        email: email || undefined,
+        whatsapp: whatsapp || undefined,
+      },
     });
 
     return NextResponse.json(serializeProduct(product), { status: 201 });
