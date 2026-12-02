@@ -6,7 +6,9 @@ type InputFieldProps = {
   name: string;
   value: string;
   onChange: ChangeEventHandler<HTMLInputElement>;
-  type?: 'text' | 'email' | 'tel';
+  type?: 'text' | 'email' | 'tel' | 'number';
+  min?: number;
+  step?: number;
   required?: boolean;
   error?: string;
   hint?: string;
@@ -19,6 +21,8 @@ export default function InputField({
   value,
   onChange,
   type = 'text',
+  min,
+  step,
   required = false,
   error,
   hint,
@@ -35,6 +39,8 @@ export default function InputField({
         id={id}
         name={name}
         type={type}
+        min={min}
+        step={step}
         value={value}
         onChange={onChange}
         required={required}

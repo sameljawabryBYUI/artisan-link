@@ -12,6 +12,7 @@ type ProductFormValues = {
   description: string;
   category: string;
   country: string;
+  price: string;
   whatsapp: string;
   email: string;
 };
@@ -23,7 +24,8 @@ type ApiFailure = {
   fields: Record<string, string>;
 };
 
-type ProductFormResponse = Omit<ProductFormValues, 'whatsapp' | 'email'> & {
+type ProductFormResponse = Omit<ProductFormValues, 'price' | 'whatsapp' | 'email'> & {
+  price: number;
   whatsapp?: string;
   email?: string;
 };
@@ -33,6 +35,7 @@ const EMPTY_VALUES: ProductFormValues = {
   description: '',
   category: '',
   country: '',
+  price: '',
   whatsapp: '',
   email: '',
 };
@@ -51,6 +54,9 @@ function isProductResponse(value: unknown): value is ProductFormResponse {
     typeof value.description === 'string' &&
     typeof value.category === 'string' &&
     typeof value.country === 'string' &&
+    typeof value.price === 'number' &&
+    Number.isFinite(value.price) &&
+    value.price >= 0 &&
     (value.whatsapp === undefined || typeof value.whatsapp === 'string') &&
     (value.email === undefined || typeof value.email === 'string')
   );
@@ -87,6 +93,11 @@ function validate(values: ProductFormValues): Record<string, string> {
 
   for (const field of ['title', 'description', 'category', 'country'] as const) {
     if (!values[field].trim()) errors[field] = 'This field is required.';
+  }
+
+  const price = Number(values.price);
+  if (!values.price.trim() || !Number.isFinite(price) || price < 0) {
+    errors.price = 'Enter a price that is 0 or more.';
   }
 
   const email = values.email.trim();
@@ -141,6 +152,7 @@ export default function ProductForm(props: ProductFormProps) {
           description: body.description,
           category: body.category,
           country: body.country,
+          price: String(body.price),
           whatsapp: body.whatsapp ?? '',
           email: body.email ?? '',
         });
@@ -187,6 +199,7 @@ export default function ProductForm(props: ProductFormProps) {
       description: values.description.trim(),
       category: values.category.trim(),
       country: values.country.trim(),
+      price: Number(values.price),
       whatsapp: values.whatsapp.replace(/[\s()-]/g, ''),
       email: values.email.trim().toLowerCase(),
     };
@@ -321,6 +334,18 @@ export default function ProductForm(props: ProductFormProps) {
             error={fieldErrors.country}
           />
         </div>
+        <InputField
+          id="product-price"
+          name="price"
+          label="Price (USD)"
+          type="number"
+          min={0}
+          step={0.01}
+          value={values.price}
+          onChange={(event) => updateValue('price', event.currentTarget.value)}
+          required
+          error={fieldErrors.price}
+        />
         <div className="grid gap-5 sm:grid-cols-2">
           <InputField
             id="product-email"
