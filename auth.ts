@@ -4,6 +4,7 @@ import { connectToDatabase } from '@/lib/db';
 import User from '@/lib/models/User';
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  secret: process.env.AUTH_SECRET,
   providers: [GitHub],
   callbacks: {
     async signIn({ account, profile }) {

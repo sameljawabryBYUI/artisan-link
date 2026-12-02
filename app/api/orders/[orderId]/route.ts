@@ -7,10 +7,16 @@ import Order from '@/lib/models/Order';
 const allowedStatuses = ['pending', 'shipped', 'completed'] as const;
 
 function isValidStatus(value: unknown): value is (typeof allowedStatuses)[number] {
-  return typeof value === 'string' && allowedStatuses.includes(value as (typeof allowedStatuses)[number]);
+  return (
+    typeof value === 'string' && allowedStatuses.includes(value as (typeof allowedStatuses)[number])
+  );
 }
 
-async function getAuthorizedOrder(orderId: string, userId: string) {
+async function getAuthorizedOrder(
+  orderId: string,
+  userId: string,
+  access: 'either' | 'artisan' = 'either'
+) {
   await connectToDatabase();
   if (!mongoose.isObjectIdOrHexString(orderId)) return null;
 
@@ -26,6 +32,7 @@ async function getAuthorizedOrder(orderId: string, userId: string) {
   const isArtisan = product?.artisanId?.toString() === userId;
 
   if (!isBuyer && !isArtisan) return null;
+  if (access === 'artisan' && !isArtisan) return null;
   return order;
 }
 
@@ -82,6 +89,9 @@ export async function PATCH(
   if (!session?.user?.id) {
     return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
   }
+  if (session.user.role !== 'artisan') {
+    return NextResponse.json({ error: 'Only artisans can update order status.' }, { status: 403 });
+  }
 
   let body: { status?: unknown };
   try {
@@ -97,7 +107,7 @@ export async function PATCH(
   }
 
   const { orderId } = await params;
-  const order = await getAuthorizedOrder(orderId, session.user.id);
+  const order = await getAuthorizedOrder(orderId, session.user.id, 'artisan');
   if (!order) {
     return NextResponse.json({ error: 'Order not found or access denied.' }, { status: 404 });
   }
