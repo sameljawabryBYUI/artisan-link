@@ -1,4 +1,6 @@
+import { revalidateTag } from 'next/cache';
 import { NextResponse } from 'next/server';
+import { PRODUCTS_TAG } from '@/lib/featured-products';
 import connectToDatabase from '@/lib/mongoose';
 import { requireArtisan } from '@/lib/product-auth';
 import { readProductInput } from '@/lib/product-validation';
@@ -44,6 +46,8 @@ export async function POST(request: Request) {
       },
     });
 
+    // Show the new listing in "Featured crafts" right away.
+    revalidateTag(PRODUCTS_TAG, { expire: 0 });
     return NextResponse.json(serializeProduct(product), { status: 201 });
   } catch (error) {
     console.error('Failed to create product.', error);

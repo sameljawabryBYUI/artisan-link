@@ -2,16 +2,14 @@ import Image from 'next/image';
 import Link from 'next/link';
 
 /**
- * The fields a card needs. Same names as `ProductDTO` in types/index.ts
- * (feature-database-setup), so a ProductDTO can be passed in directly.
- * `category`, `country` and `artisanName` are optional until the Product
- * model has them (see the "Add category and country" issue).
+ * The fields a card needs, named as in models/Product.ts.
+ * `imageUrl` is optional in the model, so cards without one show a placeholder.
  */
 export type ProductCardData = {
   _id: string;
   title: string;
   price: number;
-  imageUrl: string;
+  imageUrl?: string;
   category?: string;
   country?: string;
   artisanName?: string;
@@ -27,7 +25,7 @@ function capitalize(value: string) {
 export function ProductCard({ product }: { product: ProductCardData }) {
   // Local images (/images/...) go through Next's optimizer. Remote URLs skip it until
   // their host is added to images.remotePatterns in next.config.ts.
-  const isLocalImage = product.imageUrl.startsWith('/');
+  const isLocalImage = product.imageUrl?.startsWith('/') ?? false;
 
   return (
     <Link
@@ -35,14 +33,20 @@ export function ProductCard({ product }: { product: ProductCardData }) {
       className="group flex h-full flex-col overflow-hidden rounded-xl border border-line bg-surface transition duration-300 hover:-translate-y-1 hover:border-line-strong hover:shadow-md"
     >
       <div className="relative aspect-[4/3] overflow-hidden bg-cotton">
-        <Image
-          src={product.imageUrl}
-          alt=""
-          fill
-          unoptimized={!isLocalImage}
-          sizes="(min-width: 1024px) 270px, (min-width: 640px) 50vw, 100vw"
-          className="object-cover transition duration-500 ease-out group-hover:scale-105"
-        />
+        {product.imageUrl ? (
+          <Image
+            src={product.imageUrl}
+            alt=""
+            fill
+            unoptimized={!isLocalImage}
+            sizes="(min-width: 1024px) 270px, (min-width: 640px) 50vw, 100vw"
+            className="object-cover transition duration-500 ease-out group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center text-sm font-semibold text-muted">
+            No photo yet
+          </div>
+        )}
       </div>
 
       <div className="flex flex-1 flex-col gap-2 p-5">

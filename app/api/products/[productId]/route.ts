@@ -1,4 +1,6 @@
+import { revalidateTag } from 'next/cache';
 import { NextResponse } from 'next/server';
+import { PRODUCTS_TAG } from '@/lib/featured-products';
 import connectToDatabase from '@/lib/mongoose';
 import { requireArtisan } from '@/lib/product-auth';
 import { hasContactMethod, readProductInput } from '@/lib/product-validation';
@@ -117,6 +119,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       );
     }
 
+    revalidateTag(PRODUCTS_TAG, { expire: 0 });
     return NextResponse.json(serializeProduct(updatedProduct));
   } catch (error) {
     console.error('Failed to update product.', error);
@@ -144,6 +147,7 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
       return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
     }
 
+    revalidateTag(PRODUCTS_TAG, { expire: 0 });
     return new Response(null, { status: 204 });
   } catch (error) {
     console.error('Failed to delete product.', error);
