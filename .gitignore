@@ -16,8 +16,6 @@
 # next.js
 /.next/
 /out/
-README.md
-copilot-instruction.md
 # production
 /build
 

@@ -1,22 +1,28 @@
 import mongoose from 'mongoose';
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/auth';
 import { connectToDatabase } from '@/lib/db';
 import Order from '@/lib/models/Order';
-import Product from '@/lib/models/Product';
+import { getSessionUser } from '@/lib/auth';
+import { ProductModel } from '@/models/Product';
 import User from '@/lib/models/User';
 
 export async function GET() {
-  const session = await auth();
-  if (!session?.user?.id) {
+  const sessionUser = await getSessionUser();
+  if (!sessionUser) {
     return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
-  }
-  if (session.user.role !== 'buyer') {
-    return NextResponse.json({ error: 'Only buyers can view purchases.' }, { status: 403 });
   }
 
   await connectToDatabase();
-  const orders = await Order.find({ buyerId: session.user.id })
+  const user = await User.findOne({ githubId: sessionUser.id }).select('_id role');
+  if (!user) {
+    return NextResponse.json({ error: 'An application account is required.' }, { status: 403 });
+  }
+
+  const orderFilter =
+    user.role === 'buyer'
+      ? { buyerId: user._id }
+      : { productId: { $in: await ProductModel.find({ artisanId: user._id }).distinct('_id') } };
+  const orders = await Order.find(orderFilter)
     .sort({ createdAt: -1 })
     .populate({
       path: 'productId',
@@ -55,12 +61,9 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const session = await auth();
-  if (!session?.user?.id) {
+  const sessionUser = await getSessionUser();
+  if (!sessionUser) {
     return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
-  }
-  if (session.user.role !== 'buyer') {
-    return NextResponse.json({ error: 'Only buyers can place orders.' }, { status: 403 });
   }
 
   let body: { productId?: unknown };
@@ -75,12 +78,12 @@ export async function POST(request: NextRequest) {
   }
 
   await connectToDatabase();
-  const buyer = await User.findById(session.user.id);
-  if (!buyer || buyer.role !== 'buyer') {
+  const buyer = await User.findOne({ githubId: sessionUser.id, role: 'buyer' });
+  if (!buyer) {
     return NextResponse.json({ error: 'Buyer account is required.' }, { status: 403 });
   }
 
-  const product = await Product.findById(body.productId).select('_id');
+  const product = await ProductModel.findById(body.productId).select('_id');
   if (!product) {
     return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
   }

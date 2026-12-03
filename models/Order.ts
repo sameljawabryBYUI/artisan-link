@@ -1,7 +1,7 @@
 import 'server-only';
 import { type Model, model, models, Schema, Types } from 'mongoose';
 
-export type OrderStatus = 'pending' | 'confirmed' | 'cancelled';
+export type OrderStatus = 'pending' | 'shipped' | 'completed';
 
 export interface Order {
   buyerId: Types.ObjectId;
@@ -25,7 +25,7 @@ const OrderSchema = new Schema<Order>(
     },
     status: {
       type: String,
-      enum: ['pending', 'confirmed', 'cancelled'],
+      enum: ['pending', 'shipped', 'completed'],
       default: 'pending',
     },
   },
@@ -33,5 +33,4 @@ const OrderSchema = new Schema<Order>(
 );
 
 export const OrderModel =
-  (models.Order as Model<Order> | undefined) ??
-  model<Order>('Order', OrderSchema);
+  (models.Order as Model<Order> | undefined) ?? model<Order>('Order', OrderSchema);

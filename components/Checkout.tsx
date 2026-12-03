@@ -73,7 +73,7 @@ export default function Checkout({ productId }: { productId: string }) {
       <main className="mx-auto max-w-6xl px-6 py-12 sm:px-10 sm:py-16">
         <Link
           className="text-sm font-semibold text-[#315e50] hover:underline"
-          href={product ? `/products/${product.id}` : '/'}
+          href={product ? `/products/${product._id}` : '/'}
         >
           Back to product
         </Link>

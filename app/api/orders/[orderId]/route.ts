@@ -1,8 +1,9 @@
 import mongoose from 'mongoose';
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/auth';
 import { connectToDatabase } from '@/lib/db';
+import { getSessionUser } from '@/lib/auth';
 import Order from '@/lib/models/Order';
+import User from '@/lib/models/User';
 
 const allowedStatuses = ['pending', 'shipped', 'completed'] as const;
 
@@ -40,13 +41,19 @@ export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ orderId: string }> }
 ) {
-  const session = await auth();
-  if (!session?.user?.id) {
+  const sessionUser = await getSessionUser();
+  if (!sessionUser) {
     return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
   }
 
+  await connectToDatabase();
+  const user = await User.findOne({ githubId: sessionUser.id }).select('_id role');
+  if (!user) {
+    return NextResponse.json({ error: 'An application account is required.' }, { status: 403 });
+  }
+
   const { orderId } = await params;
-  const order = await getAuthorizedOrder(orderId, session.user.id);
+  const order = await getAuthorizedOrder(orderId, user._id.toString());
   if (!order) {
     return NextResponse.json({ error: 'Order not found or access denied.' }, { status: 404 });
   }
@@ -85,11 +92,14 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ orderId: string }> }
 ) {
-  const session = await auth();
-  if (!session?.user?.id) {
+  const sessionUser = await getSessionUser();
+  if (!sessionUser) {
     return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
   }
-  if (session.user.role !== 'artisan') {
+
+  await connectToDatabase();
+  const user = await User.findOne({ githubId: sessionUser.id }).select('_id role');
+  if (!user || user.role !== 'artisan') {
     return NextResponse.json({ error: 'Only artisans can update order status.' }, { status: 403 });
   }
 
@@ -107,7 +117,7 @@ export async function PATCH(
   }
 
   const { orderId } = await params;
-  const order = await getAuthorizedOrder(orderId, session.user.id, 'artisan');
+  const order = await getAuthorizedOrder(orderId, user._id.toString(), 'artisan');
   if (!order) {
     return NextResponse.json({ error: 'Order not found or access denied.' }, { status: 404 });
   }
