@@ -1,53 +1,29 @@
-import mongoose from 'mongoose';
-import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/auth';
-import { connectToDatabase } from '@/lib/db';
-import Product from '@/lib/models/Product';
+import { NextResponse } from 'next/server';
+import connectToDatabase from '@/lib/mongoose';
+import { requireArtisan } from '@/lib/product-auth';
+import { hasContactMethod, readProductInput } from '@/lib/product-validation';
+import { serializeProduct } from '@/lib/product-response';
+import { ProductModel } from '@/models/Product';
 
-function serializeProduct(product: {
-  _id: mongoose.Types.ObjectId;
-  title: string;
-  description: string;
-  price: number;
-  imageUrl?: string;
-  artisanId?: { name?: string };
-}) {
-  return {
-    id: product._id.toString(),
-    title: product.title,
-    description: product.description,
-    price: product.price,
-    imageUrl: product.imageUrl ?? null,
-    artisanName: product.artisanId?.name ?? 'Artisan',
-  };
+type RouteContext = {
+  params: Promise<{ productId: string }>;
+};
+
+function parseProductId(value: string): string | null {
+  if (!/^[a-f\d]{24}$/i.test(value)) return null;
+  return value;
 }
 
-async function findOwnedProduct(productId: string, userId: string) {
-  await connectToDatabase();
-  if (!mongoose.isObjectIdOrHexString(productId)) return null;
-
-  const product = await Product.findOne({
-    _id: productId,
-    artisanId: userId,
-  });
-  return product;
-}
-
-export async function GET(
-  _request: NextRequest,
-  { params }: { params: Promise<{ productId: string }> }
-) {
+export async function GET(_request: Request, { params }: RouteContext) {
   const { productId } = await params;
-  if (!mongoose.isObjectIdOrHexString(productId)) {
+  const id = parseProductId(productId);
+  if (!id) {
     return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
   }
 
   try {
     await connectToDatabase();
-    const product = await Product.findById(productId).populate({
-      path: 'artisanId',
-      select: 'name',
-    });
+    const product = await ProductModel.findById(id).exec();
     if (!product) {
       return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
     }
@@ -58,96 +34,89 @@ export async function GET(
   }
 }
 
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: Promise<{ productId: string }> }
-) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
-  }
-  if (session.user.role !== 'artisan') {
-    return NextResponse.json({ error: 'Artisan access required.' }, { status: 403 });
+export async function PATCH(request: Request, { params }: RouteContext) {
+  const { productId } = await params;
+  const id = parseProductId(productId);
+  if (!id) {
+    return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
   }
 
-  let body: { title?: unknown; description?: unknown; price?: unknown; imageUrl?: unknown };
   try {
-    body = (await request.json()) as typeof body;
-  } catch {
-    return NextResponse.json({ error: 'Request body must be valid JSON.' }, { status: 400 });
-  }
+    const authorization = await requireArtisan();
+    if (!authorization.authorized) return authorization.response;
 
-  if (Object.keys(body).length === 0) {
-    return NextResponse.json(
-      { error: 'Product validation failed.', fields: { body: 'Provide at least one field.' } },
-      { status: 400 }
-    );
-  }
+    const input = await readProductInput(request, true);
+    if (!input.ok) return input.response;
 
-  const update: Record<string, unknown> = {};
-  for (const field of ['title', 'description'] as const) {
-    if (Object.hasOwn(body, field)) {
-      if (typeof body[field] !== 'string' || !body[field].trim()) {
-        return NextResponse.json(
-          { error: 'Product validation failed.', fields: { [field]: `${field} cannot be empty.` } },
-          { status: 400 }
-        );
-      }
-      update[field] = body[field].trim();
+    const product = await ProductModel.findOne({
+      _id: id,
+      artisanId: authorization.artisanId,
+    }).exec();
+    if (!product) {
+      return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
     }
-  }
-  if (Object.hasOwn(body, 'price')) {
-    if (typeof body.price !== 'number' || !Number.isFinite(body.price) || body.price < 0) {
+
+    const email =
+      input.value.email === undefined ? product.contact?.email : input.value.email || undefined;
+    const whatsapp =
+      input.value.whatsapp === undefined
+        ? product.contact?.whatsapp
+        : input.value.whatsapp || undefined;
+
+    if (!hasContactMethod(email, whatsapp)) {
       return NextResponse.json(
         {
           error: 'Product validation failed.',
-          fields: { price: 'Price must be zero or greater.' },
+          fields: { contact: 'A valid WhatsApp number or email address must remain.' },
         },
         { status: 400 }
       );
     }
-    update.price = body.price;
-  }
-  if (Object.hasOwn(body, 'imageUrl')) {
-    if (typeof body.imageUrl !== 'string') {
+
+    const { email: inputEmail, whatsapp: inputWhatsapp, ...topLevelInput } = input.value;
+    const set: Record<string, unknown> = { ...topLevelInput };
+    const unset: Record<string, 1> = {};
+
+    if (inputEmail !== undefined) {
+      if (inputEmail) {
+        set['contact.email'] = inputEmail;
+      } else {
+        unset['contact.email'] = 1;
+      }
+    }
+    if (inputWhatsapp !== undefined) {
+      if (inputWhatsapp) {
+        set['contact.whatsapp'] = inputWhatsapp;
+      } else {
+        unset['contact.whatsapp'] = 1;
+      }
+    }
+    if (set.imageUrl === '') {
+      delete set.imageUrl;
+      unset.imageUrl = 1;
+    }
+
+    const updateDocument: {
+      $set?: Record<string, unknown>;
+      $unset?: Record<string, 1>;
+      $inc: { __v: number };
+    } = { $inc: { __v: 1 } };
+    if (Object.keys(set).length > 0) updateDocument.$set = set;
+    if (Object.keys(unset).length > 0) updateDocument.$unset = unset;
+
+    const updatedProduct = await ProductModel.findOneAndUpdate(
+      { _id: id, artisanId: authorization.artisanId, __v: product.__v },
+      updateDocument,
+      { new: true, runValidators: true }
+    ).exec();
+
+    if (!updatedProduct) {
       return NextResponse.json(
-        { error: 'Product validation failed.', fields: { imageUrl: 'imageUrl must be a string.' } },
-        { status: 400 }
+        { error: 'Product changed while it was being updated. Reload and try again.' },
+        { status: 409 }
       );
     }
-    update.imageUrl = body.imageUrl.trim();
-  }
 
-  const unknownFields = Object.keys(body).filter(
-    (field) => !['title', 'description', 'price', 'imageUrl'].includes(field)
-  );
-  if (unknownFields.length > 0) {
-    return NextResponse.json(
-      {
-        error: 'Product validation failed.',
-        fields: Object.fromEntries(
-          unknownFields.map((field) => [field, 'This field cannot be provided.'])
-        ),
-      },
-      { status: 400 }
-    );
-  }
-
-  const { productId } = await params;
-  const product = await findOwnedProduct(productId, session.user.id);
-  if (!product) {
-    return NextResponse.json({ error: 'Product not found or access denied.' }, { status: 404 });
-  }
-
-  try {
-    const updatedProduct = await Product.findOneAndUpdate(
-      { _id: product._id, artisanId: session.user.id },
-      { $set: update },
-      { new: true, runValidators: true }
-    ).populate({ path: 'artisanId', select: 'name' });
-    if (!updatedProduct) {
-      return NextResponse.json({ error: 'Product not found or access denied.' }, { status: 404 });
-    }
     return NextResponse.json(serializeProduct(updatedProduct));
   } catch (error) {
     console.error('Failed to update product.', error);
@@ -155,27 +124,27 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
-  _request: NextRequest,
-  { params }: { params: Promise<{ productId: string }> }
-) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
-  }
-  if (session.user.role !== 'artisan') {
-    return NextResponse.json({ error: 'Artisan access required.' }, { status: 403 });
-  }
-
+export async function DELETE(_request: Request, { params }: RouteContext) {
   const { productId } = await params;
-  const product = await findOwnedProduct(productId, session.user.id);
-  if (!product) {
-    return NextResponse.json({ error: 'Product not found or access denied.' }, { status: 404 });
+  const id = parseProductId(productId);
+  if (!id) {
+    return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
   }
 
   try {
-    await product.deleteOne();
-    return new NextResponse(null, { status: 204 });
+    const authorization = await requireArtisan();
+    if (!authorization.authorized) return authorization.response;
+
+    const deletedProduct = await ProductModel.findOneAndDelete({
+      _id: id,
+      artisanId: authorization.artisanId,
+    }).exec();
+
+    if (!deletedProduct) {
+      return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
+    }
+
+    return new Response(null, { status: 204 });
   } catch (error) {
     console.error('Failed to delete product.', error);
     return NextResponse.json({ error: 'Unable to delete product.' }, { status: 500 });

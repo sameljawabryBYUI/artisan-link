@@ -1,105 +1,48 @@
-import mongoose from 'mongoose';
-import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/auth';
-import { connectToDatabase } from '@/lib/db';
-import Product from '@/lib/models/Product';
-import User from '@/lib/models/User';
+import { NextResponse } from 'next/server';
+import connectToDatabase from '@/lib/mongoose';
+import { requireArtisan } from '@/lib/product-auth';
+import { readProductInput } from '@/lib/product-validation';
+import { serializeProduct } from '@/lib/product-response';
+import { ProductModel } from '@/models/Product';
 
-function serializeProduct(product: {
-  _id: mongoose.Types.ObjectId;
-  title: string;
-  description: string;
-  price: number;
-  imageUrl?: string;
-  artisanId?: { name?: string };
-}) {
-  return {
-    id: product._id.toString(),
-    title: product.title,
-    description: product.description,
-    price: product.price,
-    imageUrl: product.imageUrl ?? null,
-    artisanName: product.artisanId?.name ?? 'Artisan',
-  };
-}
-
-export async function GET() {
+export async function GET(request: Request) {
   try {
     await connectToDatabase();
-    const products = await Product.find()
-      .sort({ _id: -1 })
-      .populate({ path: 'artisanId', select: 'name' })
-      .lean();
+    const { searchParams } = new URL(request.url);
+    const filter: { category?: string; country?: string } = {};
+    const category = searchParams.get('category')?.trim();
+    const country = searchParams.get('country')?.trim();
 
-    return NextResponse.json(products.map((product) => serializeProduct(product)));
+    if (category) filter.category = category;
+    if (country) filter.country = country;
+
+    const products = await ProductModel.find(filter).sort({ createdAt: -1 }).exec();
+    return NextResponse.json(products.map(serializeProduct));
   } catch (error) {
     console.error('Failed to list products.', error);
     return NextResponse.json({ error: 'Unable to list products.' }, { status: 500 });
   }
 }
 
-export async function POST(request: NextRequest) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
-  }
-  if (session.user.role !== 'artisan') {
-    return NextResponse.json({ error: 'Artisan access required.' }, { status: 403 });
-  }
-
-  let body: {
-    title?: unknown;
-    description?: unknown;
-    price?: unknown;
-    imageUrl?: unknown;
-  };
+export async function POST(request: Request) {
   try {
-    body = (await request.json()) as typeof body;
-  } catch {
-    return NextResponse.json({ error: 'Request body must be valid JSON.' }, { status: 400 });
-  }
+    const authorization = await requireArtisan();
+    if (!authorization.authorized) return authorization.response;
 
-  const fields: Record<string, string> = {};
-  for (const field of ['title', 'description'] as const) {
-    if (typeof body[field] !== 'string' || !body[field].trim()) {
-      return NextResponse.json(
-        { error: 'Product validation failed.', fields: { [field]: `${field} is required.` } },
-        { status: 400 }
-      );
-    }
-    fields[field] = body[field].trim();
-  }
+    const input = await readProductInput(request, false);
+    if (!input.ok) return input.response;
 
-  if (typeof body.price !== 'number' || !Number.isFinite(body.price) || body.price < 0) {
-    return NextResponse.json(
-      { error: 'Product validation failed.', fields: { price: 'Price must be zero or greater.' } },
-      { status: 400 }
-    );
-  }
-  if (body.imageUrl !== undefined && typeof body.imageUrl !== 'string') {
-    return NextResponse.json(
-      { error: 'Product validation failed.', fields: { imageUrl: 'imageUrl must be a string.' } },
-      { status: 400 }
-    );
-  }
-
-  try {
-    await connectToDatabase();
-    const artisan = await User.findById(session.user.id).select('_id role name');
-    if (!artisan || artisan.role !== 'artisan') {
-      return NextResponse.json({ error: 'Artisan access required.' }, { status: 403 });
-    }
-
-    const product = await Product.create({
-      artisanId: artisan._id,
-      title: fields.title,
-      description: fields.description,
-      price: body.price,
-      ...(typeof body.imageUrl === 'string' && body.imageUrl.trim()
-        ? { imageUrl: body.imageUrl.trim() }
-        : {}),
+    const { email, whatsapp, imageUrl, ...productFields } = input.value;
+    const product = await ProductModel.create({
+      ...productFields,
+      ...(imageUrl ? { imageUrl } : {}),
+      artisanId: authorization.artisanId,
+      artisanName: authorization.artisanName,
+      contact: {
+        email: email || undefined,
+        whatsapp: whatsapp || undefined,
+      },
     });
-    await product.populate({ path: 'artisanId', select: 'name' });
 
     return NextResponse.json(serializeProduct(product), { status: 201 });
   } catch (error) {

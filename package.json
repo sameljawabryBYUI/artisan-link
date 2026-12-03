@@ -11,11 +11,13 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
+    "iron-session": "^9.1.0",
     "mongoose": "^9.12.2",
     "next": "16.4.5",
     "next-auth": "^5.0.0-beta.32",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",
