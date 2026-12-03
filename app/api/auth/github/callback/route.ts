@@ -8,6 +8,7 @@ import {
   safeCallbackUrl,
 } from '@/lib/oauth';
 import { SESSION_COOKIE, sealSession, sessionCookieOptions } from '@/lib/session';
+import { saveGitHubUser } from '@/lib/users';
 
 type GitHubTokenResponse = {
   access_token?: string;
@@ -73,13 +74,23 @@ export async function GET(request: NextRequest) {
     });
     if (!userResponse.ok) return fail('github');
     const profile = (await userResponse.json()) as GitHubUser;
-
-    const seal = await sealSession({
+    const user = {
       id: String(profile.id),
       login: profile.login,
       name: profile.name || profile.login,
       avatarUrl: profile.avatar_url,
-    });
+    };
+
+    // Save the user before creating the session, so every signed-in user has a
+    // User document (requireArtisan() looks it up by githubId).
+    try {
+      await saveGitHubUser({ githubId: user.id, name: user.name, avatarUrl: user.avatarUrl });
+    } catch (error) {
+      console.error('Saving the GitHub user to MongoDB failed', error);
+      return fail('database');
+    }
+
+    const seal = await sealSession(user);
 
     const callbackUrl = safeCallbackUrl(request.cookies.get(OAUTH_CALLBACK_COOKIE)?.value);
     const response = NextResponse.redirect(new URL(callbackUrl, appUrl));
