@@ -1,20 +1,26 @@
-import AccountHeader from '@/components/AccountHeader';
+import type { Metadata } from 'next';
 import OrderList from '@/components/orders/OrderList';
+
+export const metadata: Metadata = {
+  title: 'My orders',
+  description: 'Keep track of the handmade pieces you have ordered on ArtisanLink.',
+};
 
 export default function OrdersPage() {
   return (
-    <div className="min-h-screen bg-[#faf8f3] text-stone-900">
-      <AccountHeader />
-      <main className="mx-auto max-w-5xl px-6 py-12 sm:px-10 sm:py-16">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#77765d]">
-          Your account
-        </p>
-        <h1 className="font-serif text-4xl tracking-tight sm:text-5xl">Your purchases</h1>
-        <p className="mb-9 mt-3 text-stone-600">
-          Keep track of the pieces you&apos;ve chosen and their progress.
-        </p>
+    <main className="container-page py-12 md:py-16">
+      <div className="max-w-4xl">
+        <header className="mb-9 space-y-2">
+          <p className="text-xs font-semibold tracking-wider text-muted uppercase">Your account</p>
+          <h1 className="font-display text-4xl font-bold tracking-tight sm:text-5xl">
+            Your purchases
+          </h1>
+          <p className="text-lg leading-relaxed text-muted">
+            Keep track of the pieces you&apos;ve chosen and their progress.
+          </p>
+        </header>
         <OrderList />
-      </main>
-    </div>
+      </div>
+    </main>
   );
 }

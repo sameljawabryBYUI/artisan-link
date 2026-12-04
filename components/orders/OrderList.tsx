@@ -49,31 +49,52 @@ export default function OrderList() {
   }, []);
 
   if (loading) {
-    return <p className="text-stone-500">Loading your orders...</p>;
+    return (
+      <p className="text-muted" role="status">
+        Loading your orders…
+      </p>
+    );
   }
   if (needsSignIn) {
     return (
-      <div className="rounded-3xl border border-stone-200 bg-white p-8">
-        <h2 className="font-serif text-2xl">Sign in to see your purchases</h2>
-        <p className="mt-2 text-stone-600">
+      <div className="rounded-xl border border-line bg-surface p-8">
+        <h2 className="font-display text-2xl font-bold tracking-tight">
+          Sign in to see your purchases
+        </h2>
+        <p className="mt-2 text-muted">
           Sign in with your buyer account, then refresh this page to load your order history.
         </p>
+        <Link
+          className="mt-5 inline-flex h-11 items-center justify-center rounded-lg bg-indigo px-6 font-semibold text-white transition-colors hover:bg-indigo-dark"
+          href="/login?callbackUrl=%2Forders"
+        >
+          Sign in
+        </Link>
       </div>
     );
   }
   if (error) {
-    return <p className="rounded-2xl border border-red-200 bg-red-50 p-6 text-red-800">{error}</p>;
+    return (
+      <p
+        className="rounded-lg border border-madder/30 bg-madder/5 p-4 text-sm font-medium text-madder"
+        role="alert"
+      >
+        {error}
+      </p>
+    );
   }
   if (orders.length === 0) {
     return (
-      <div className="rounded-3xl border border-stone-200 bg-white p-8">
-        <h2 className="font-serif text-2xl">Your story starts with a maker</h2>
-        <p className="mt-2 text-stone-600">
+      <div className="rounded-xl border border-dashed border-line-strong bg-surface p-8">
+        <h2 className="font-display text-2xl font-bold tracking-tight">
+          Your story starts with a maker
+        </h2>
+        <p className="mt-2 text-muted">
           You haven&apos;t placed an order yet. Explore the collection to find something you love.
         </p>
         <Link
-          className="mt-5 inline-flex rounded-full bg-[#173d34] px-6 py-3 text-sm font-semibold text-white hover:bg-[#24594c]"
-          href="/"
+          className="mt-5 inline-flex h-11 items-center justify-center rounded-lg bg-indigo px-6 font-semibold text-white transition-colors hover:bg-indigo-dark"
+          href="/products"
         >
           Discover the collection
         </Link>

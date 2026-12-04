@@ -5,9 +5,7 @@ export default function CheckoutPage({ params }: { params: Promise<{ productId: 
   return (
     <Suspense
       fallback={
-        <main className="min-h-screen bg-[#faf8f3] px-6 py-16 text-stone-500">
-          Preparing checkout...
-        </main>
+        <main className="container-page py-12 text-muted md:py-16">Preparing checkout…</main>
       }
     >
       <CheckoutContent params={params} />

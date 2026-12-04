@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { ProductPlaceholder } from '@/app/ui/product-placeholder';
 
 /**
  * The fields a card needs, named as in models/Product.ts.
@@ -43,13 +44,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
             className="object-cover transition duration-500 ease-out group-hover:scale-105"
           />
         ) : (
-          <div
-            aria-label={`${product.title} handmade product`}
-            className="flex h-full items-center justify-center text-sm font-semibold text-muted"
-            role="img"
-          >
-            No photo yet
-          </div>
+          <ProductPlaceholder category={product.category} title={product.title} />
         )}
       </div>
 

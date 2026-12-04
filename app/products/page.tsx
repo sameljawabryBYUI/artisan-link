@@ -1,6 +1,11 @@
-import AccountHeader from '@/components/AccountHeader';
-import ProductCatalog from '@/components/ProductCatalog';
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
+import ProductCatalog from '@/components/ProductCatalog';
+
+export const metadata: Metadata = {
+  title: 'Products',
+  description: 'Browse handmade crafts from local artisans and filter by category or country.',
+};
 
 type ProductsPageProps = {
   searchParams: Promise<{
@@ -11,23 +16,20 @@ type ProductsPageProps = {
 
 export default function ProductsPage({ searchParams }: ProductsPageProps) {
   return (
-    <div className="min-h-screen bg-[#faf8f3] text-stone-900">
-      <AccountHeader />
-      <main className="mx-auto max-w-6xl px-6 py-12 sm:px-10 sm:py-16">
-        <header className="mb-10">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#77765d]">
-            Made with care
-          </p>
-          <h1 className="font-serif text-4xl tracking-tight sm:text-5xl">Browse all products</h1>
-          <p className="mt-3 max-w-2xl leading-7 text-stone-600">
-            Explore handmade pieces from local artisans and find work by craft or country.
-          </p>
-        </header>
-        <Suspense fallback={<p className="text-stone-500">Loading products...</p>}>
-          <FilteredCatalog searchParams={searchParams} />
-        </Suspense>
-      </main>
-    </div>
+    <main className="container-page py-12 md:py-16">
+      <header className="mb-10 space-y-2">
+        <p className="text-xs font-semibold tracking-wider text-muted uppercase">Made with care</p>
+        <h1 className="font-display text-4xl font-bold tracking-tight sm:text-5xl">
+          Browse all products
+        </h1>
+        <p className="max-w-2xl text-lg leading-relaxed text-muted">
+          Explore handmade pieces from local artisans and find work by craft or country.
+        </p>
+      </header>
+      <Suspense fallback={<p className="text-muted">Loading products…</p>}>
+        <FilteredCatalog searchParams={searchParams} />
+      </Suspense>
+    </main>
   );
 }
 
