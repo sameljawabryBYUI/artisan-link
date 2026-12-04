@@ -1,5 +1,5 @@
 export type UserRole = 'buyer' | 'artisan';
-export type OrderStatus = 'pending' | 'confirmed' | 'cancelled';
+export type OrderStatus = 'pending' | 'shipped' | 'completed';
 
 export interface ProductContact {
   whatsapp?: string;
