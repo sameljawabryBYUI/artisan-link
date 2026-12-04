@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Bricolage_Grotesque, Figtree } from 'next/font/google';
 import { Header } from '@/app/ui/header';
 import { Footer } from '@/app/ui/footer';
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, getSiteUrl } from '@/lib/site';
 import './globals.css';
 
 // Display face: headings, logo, hero (design-language.html → Typography).
@@ -17,13 +18,33 @@ const figtree = Figtree({
   subsets: ['latin', 'latin-ext'],
 });
 
+/*
+ * Site-wide metadata (issue #31). Pages only export their own `title` and `description`:
+ *   export const metadata: Metadata = { title: 'Products', description: '…' };
+ * and the template turns the title into "Products | ArtisanLink".
+ * The Open Graph image comes from app/opengraph-image.tsx and applies to every page.
+ */
 export const metadata: Metadata = {
+  metadataBase: getSiteUrl(),
   title: {
-    default: 'ArtisanLink | Handmade crafts from around the world',
-    template: '%s | ArtisanLink',
+    default: `${SITE_TAGLINE} | ${SITE_NAME}`,
+    template: `%s | ${SITE_NAME}`,
   },
-  description:
-    'Discover handmade crafts from local artisans in every country and contact the makers directly.',
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  openGraph: {
+    type: 'website',
+    siteName: SITE_NAME,
+    locale: 'en_US',
+    title: `${SITE_TAGLINE} | ${SITE_NAME}`,
+    description: SITE_DESCRIPTION,
+    url: '/',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: `${SITE_TAGLINE} | ${SITE_NAME}`,
+    description: SITE_DESCRIPTION,
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {

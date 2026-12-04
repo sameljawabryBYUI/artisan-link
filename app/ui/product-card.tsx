@@ -2,10 +2,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 
 /**
- * The fields a card needs. Same names as `ProductDTO` in types/index.ts
- * (feature-database-setup), so a ProductDTO can be passed in directly.
- * `category`, `country` and `artisanName` are optional until the Product
- * model has them (see the "Add category and country" issue).
+ * The fields a card needs, named as in models/Product.ts.
+ * `imageUrl` is optional in the model, so cards without one show a placeholder.
  */
 export type ProductCardData = {
   _id: string;
@@ -47,10 +45,10 @@ export function ProductCard({ product }: { product: ProductCardData }) {
         ) : (
           <div
             aria-label={`${product.title} handmade product`}
-            className="flex h-full items-center justify-center font-display text-5xl text-muted"
+            className="flex h-full items-center justify-center text-sm font-semibold text-muted"
             role="img"
           >
-            A
+            No photo yet
           </div>
         )}
       </div>

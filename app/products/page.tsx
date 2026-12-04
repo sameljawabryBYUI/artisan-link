@@ -11,27 +11,6 @@ type ProductsPageProps = {
 
 export default function ProductsPage({ searchParams }: ProductsPageProps) {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-[#faf8f3] text-stone-900">
-          <AccountHeader />
-          <main className="mx-auto max-w-6xl px-6 py-12 text-stone-500 sm:px-10 sm:py-16">
-            Loading products...
-          </main>
-        </div>
-      }
-    >
-      <ProductsContent searchParams={searchParams} />
-    </Suspense>
-  );
-}
-
-async function ProductsContent({ searchParams }: ProductsPageProps) {
-  const filters = await searchParams;
-  const category = typeof filters.category === 'string' ? filters.category : '';
-  const country = typeof filters.country === 'string' ? filters.country : '';
-
-  return (
     <div className="min-h-screen bg-[#faf8f3] text-stone-900">
       <AccountHeader />
       <main className="mx-auto max-w-6xl px-6 py-12 sm:px-10 sm:py-16">
@@ -44,8 +23,18 @@ async function ProductsContent({ searchParams }: ProductsPageProps) {
             Explore handmade pieces from local artisans and find work by craft or country.
           </p>
         </header>
-        <ProductCatalog initialCategory={category} initialCountry={country} />
+        <Suspense fallback={<p className="text-stone-500">Loading products...</p>}>
+          <FilteredCatalog searchParams={searchParams} />
+        </Suspense>
       </main>
     </div>
   );
+}
+
+async function FilteredCatalog({ searchParams }: ProductsPageProps) {
+  const filters = await searchParams;
+  const category = typeof filters.category === 'string' ? filters.category : '';
+  const country = typeof filters.country === 'string' ? filters.country : '';
+
+  return <ProductCatalog initialCategory={category} initialCountry={country} />;
 }

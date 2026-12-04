@@ -1,8 +1,17 @@
-import { NextResponse } from 'next/server';
-import { getSessionUser } from '@/lib/auth';
+import { connection, NextResponse } from 'next/server';
+import { getCurrentUser, getSessionUser, type SessionUser } from '@/lib/auth';
 import connectToDatabase from '@/lib/mongoose';
 import { UserModel } from '@/models/User';
 
+async function findArtisan(githubId: string) {
+  await connectToDatabase();
+  return UserModel.findOne({ githubId, role: 'artisan' }).select('_id name').lean();
+}
+
+/**
+ * For Route Handlers and Server Actions that require an artisan.
+ * Returns the artisan's MongoDB id and name, or a 401/403 response to send back.
+ */
 export async function requireArtisan() {
   const sessionUser = await getSessionUser();
   if (!sessionUser) {
@@ -12,14 +21,7 @@ export async function requireArtisan() {
     };
   }
 
-  await connectToDatabase();
-  const artisan = await UserModel.findOne({
-    githubId: sessionUser.id,
-    role: 'artisan',
-  })
-    .select('_id name')
-    .lean();
-
+  const artisan = await findArtisan(sessionUser.id);
   if (!artisan) {
     return {
       authorized: false,
@@ -32,4 +34,28 @@ export async function requireArtisan() {
     artisanId: artisan._id,
     artisanName: artisan.name,
   } as const;
+}
+
+export type ArtisanAccess =
+  | { status: 'signed-out' }
+  | { status: 'not-artisan'; user: SessionUser }
+  | { status: 'artisan'; user: SessionUser };
+
+/**
+ * For Server Components (pages and layouts), such as the dashboard.
+ * Render the component that calls this inside <Suspense>.
+ *
+ * It reads the session through getCurrentUser() because Cache Components
+ * doesn't allow requireArtisan()'s direct session read while rendering.
+ * The role is still checked against MongoDB on every request.
+ */
+export async function getArtisanAccess(): Promise<ArtisanAccess> {
+  const user = await getCurrentUser();
+  if (!user) return { status: 'signed-out' };
+
+  // The MongoDB driver reads the clock (new Date()), which isn't allowed while
+  // Next prerenders or prefetches the page. Wait for the real request first.
+  await connection();
+  const artisan = await findArtisan(user.id);
+  return artisan ? { status: 'artisan', user } : { status: 'not-artisan', user };
 }
