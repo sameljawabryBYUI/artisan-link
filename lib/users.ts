@@ -29,3 +29,19 @@ export async function saveGitHubUser({ githubId, name, avatarUrl }: GitHubProfil
     { upsert: true, runValidators: true }
   );
 }
+
+/**
+ * Turns a buyer into an artisan so they can list products (FR-002).
+ * Upserts in case the account signed in before users were saved to MongoDB.
+ */
+export async function makeArtisan({ githubId, name, avatarUrl }: GitHubProfile): Promise<void> {
+  await connectToDatabase();
+  await UserModel.updateOne(
+    { githubId },
+    {
+      $set: { role: 'artisan' },
+      $setOnInsert: { name, avatarUrl },
+    },
+    { upsert: true, runValidators: true }
+  );
+}

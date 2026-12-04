@@ -3,7 +3,8 @@ import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { Suspense } from 'react';
 import DashboardShell from '@/components/dashboard/DashboardLayout';
-import { requireArtisan } from '@/lib/product-auth';
+import StartSelling from '@/components/dashboard/StartSelling';
+import { getArtisanAccess } from '@/lib/product-auth';
 
 export const metadata: Metadata = {
   title: {
@@ -18,12 +19,15 @@ export const metadata: Metadata = {
 };
 
 async function AuthorizedDashboard({ children }: { children: ReactNode }) {
-  const authorization = await requireArtisan();
-  if (!authorization.authorized) {
-    if (authorization.response.status === 401) {
-      redirect('/login?callbackUrl=%2Fdashboard%2Fproducts');
-    }
-    redirect('/login?error=artisan-required&callbackUrl=%2Fdashboard%2Fproducts');
+  const access = await getArtisanAccess();
+
+  if (access.status === 'signed-out') {
+    redirect('/login?callbackUrl=%2Fdashboard%2Fproducts');
+  }
+  // Signed in but still a buyer: offer "Start selling" here. Redirecting to /login
+  // would bounce straight back, because the login page sends signed-in users onward.
+  if (access.status === 'not-artisan') {
+    return <StartSelling name={access.user.name} />;
   }
 
   return <DashboardShell>{children}</DashboardShell>;

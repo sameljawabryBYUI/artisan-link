@@ -196,7 +196,11 @@ function WovenSwatch() {
 }
 
 async function FeaturedProducts() {
-  const { products, isSample } = await getFeaturedProducts(4);
+  // If the database is unreachable, the rest of the home page still renders.
+  const products = await getFeaturedProducts(4).catch((error: unknown) => {
+    console.error('Failed to load featured products.', error);
+    return [];
+  });
 
   return (
     <section className="container-page pt-12 md:pt-16">
@@ -204,11 +208,7 @@ async function FeaturedProducts() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-2">
             <h2 className="font-display text-3xl font-bold tracking-tight">Featured crafts</h2>
-            <p className="text-muted">
-              {isSample
-                ? 'Example listings. Real products from our artisans will appear here.'
-                : 'The newest pieces from our artisans.'}
-            </p>
+            <p className="text-muted">The newest pieces from our artisans.</p>
           </div>
           <Link href="/products" className="font-semibold text-indigo hover:underline">
             See all products →

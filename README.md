@@ -79,12 +79,15 @@ A deployed app needs its **own** OAuth App, because each one allows a single cal
 
 All helpers are in `lib/auth.ts`.
 
-| Where                                                  | Helper                                      | Returns                                                      |
-| ------------------------------------------------------ | ------------------------------------------- | ------------------------------------------------------------ |
-| Pages and components (render inside `<Suspense>`)      | `getCurrentUser()`                          | The signed-in user, or `null`                                |
-| Pages that require sign-in, e.g. `/dashboard/products` | `requireUser('/dashboard/products')`        | The user; visitors are sent to `/login` and brought back     |
-| API routes and Server Actions                          | `getSessionUser()`                          | The signed-in user, or `null` (answer `401` when `null`)     |
-| API routes that require an artisan                     | `requireArtisan()` in `lib/product-auth.ts` | The artisan's MongoDB id and name, or a `401`/`403` response |
+| Where                                                      | Helper                                        | Returns                                                      |
+| ---------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------ |
+| Pages and components (render inside `<Suspense>`)          | `getCurrentUser()`                            | The signed-in user, or `null`                                |
+| Pages that require sign-in, e.g. `/dashboard/products`     | `requireUser('/dashboard/products')`          | The user; visitors are sent to `/login` and brought back     |
+| API routes and Server Actions                              | `getSessionUser()`                            | The signed-in user, or `null` (answer `401` when `null`)     |
+| API routes that require an artisan                         | `requireArtisan()` in `lib/product-auth.ts`   | The artisan's MongoDB id and name, or a `401`/`403` response |
+| Pages that require an artisan (render inside `<Suspense>`) | `getArtisanAccess()` in `lib/product-auth.ts` | `signed-out`, `not-artisan` or `artisan`, plus the user      |
+
+New accounts start as `buyer`. A buyer who opens `/dashboard` sees a **Start selling** button; it runs the `becomeArtisan` Server Action (`lib/actions/artisan.ts`), which sets the role to `artisan` (FR-002). Don't call `requireArtisan()` in a page or layout: its direct session read fails while rendering with Cache Components.
 
 The user object has `id` (GitHub id, the same value as `githubId` in MongoDB), `login`, `name` and `avatarUrl`.
 
