@@ -1,15 +1,16 @@
+// Status colors from the design tokens: saffron = waiting, indigo = in progress, moss = done.
 const statuses: Record<string, { label: string; className: string }> = {
   pending: {
     label: 'Awaiting confirmation',
-    className: 'bg-amber-100 text-amber-900',
+    className: 'bg-saffron-tint text-ink',
   },
   shipped: {
     label: 'Shipped',
-    className: 'bg-indigo-100 text-indigo-900',
+    className: 'bg-indigo-tint text-indigo',
   },
   completed: {
     label: 'Completed',
-    className: 'bg-emerald-100 text-emerald-900',
+    className: 'bg-moss/10 text-moss',
   },
 };
 
@@ -24,7 +25,7 @@ export default function OrderStatusBadge({ status }: { status: string }) {
   return (
     <span
       className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
-        knownStatus?.className || 'bg-stone-100 text-stone-700'
+        knownStatus?.className || 'border border-line bg-cotton text-muted'
       }`}
     >
       {label}

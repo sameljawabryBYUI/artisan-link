@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import AccountHeader from '@/components/AccountHeader';
 import OrderSummary from '@/components/orders/OrderSummary';
 import type { ProductView } from '@/lib/types';
 
@@ -68,60 +67,62 @@ export default function Checkout({ productId }: { productId: string }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#faf8f3] text-stone-900">
-      <AccountHeader />
-      <main className="mx-auto max-w-6xl px-6 py-12 sm:px-10 sm:py-16">
-        <Link
-          className="text-sm font-semibold text-[#315e50] hover:underline"
-          href={product ? `/products/${product._id}` : '/'}
-        >
-          Back to product
-        </Link>
-        <div className="mt-7 max-w-2xl">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#77765d]">
-            Checkout
-          </p>
-          <h1 className="font-serif text-4xl tracking-tight sm:text-5xl">Make it yours</h1>
-          <p className="mt-3 text-stone-600">
-            Review your selection before sending your order to the artisan.
-          </p>
-        </div>
+    <main className="container-page py-12 md:py-16">
+      <Link
+        className="text-sm font-semibold text-indigo hover:underline"
+        href={product ? `/products/${product._id}` : '/products'}
+      >
+        ← Back to product
+      </Link>
+      <div className="mt-7 max-w-2xl space-y-2">
+        <p className="text-xs font-semibold tracking-wider text-muted uppercase">Checkout</p>
+        <h1 className="font-display text-4xl font-bold tracking-tight sm:text-5xl">
+          Make it yours
+        </h1>
+        <p className="text-lg leading-relaxed text-muted">
+          Review your selection before sending your order to the artisan.
+        </p>
+      </div>
 
-        {productError ? (
-          <p className="mt-8 rounded-2xl border border-red-200 bg-red-50 p-6 text-red-800">
-            {productError}
-          </p>
-        ) : !product || loading ? (
-          <p className="mt-8 text-stone-500">Preparing your order...</p>
-        ) : (
-          <div className="mt-9 grid gap-8 lg:grid-cols-[1fr_0.85fr]">
-            <section className="rounded-3xl bg-[#eeeae0] p-7 sm:p-9">
-              <p className="text-sm font-semibold text-[#173d34]">A note about ordering</p>
-              <h2 className="mt-3 font-serif text-3xl leading-tight">
-                Direct from the hands that made it.
-              </h2>
-              <p className="mt-4 leading-7 text-stone-600">
-                Place your order and the artisan will get in touch to confirm availability,
-                delivery, and payment details.
+      {productError ? (
+        <p
+          className="mt-8 rounded-lg border border-madder/30 bg-madder/5 p-4 text-sm font-medium text-madder"
+          role="alert"
+        >
+          {productError}
+        </p>
+      ) : !product || loading ? (
+        <p className="mt-8 text-muted" role="status">
+          Preparing your order…
+        </p>
+      ) : (
+        <div className="mt-9 grid items-start gap-8 lg:grid-cols-[1fr_0.85fr]">
+          <section className="rounded-xl border border-line bg-indigo-tint p-7 sm:p-9">
+            <p className="text-sm font-semibold text-indigo">A note about ordering</p>
+            <h2 className="mt-3 font-display text-3xl leading-tight font-bold tracking-tight">
+              Direct from the hands that made it.
+            </h2>
+            <p className="mt-4 leading-relaxed text-muted">
+              Place your order and the artisan will get in touch to confirm availability, delivery,
+              and payment details.
+            </p>
+            <p className="mt-6 text-sm text-muted">
+              You must be signed in with a buyer account to place an order.
+            </p>
+          </section>
+          <div>
+            {error && (
+              <p
+                aria-live="polite"
+                className="mb-4 rounded-lg border border-madder/30 bg-madder/5 p-4 text-sm font-medium text-madder"
+              >
+                {error}
               </p>
-              <p className="mt-6 text-sm text-stone-500">
-                You must be signed in with a buyer account to place an order.
-              </p>
-            </section>
-            <div>
-              {error && (
-                <p
-                  aria-live="polite"
-                  className="mb-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
-                >
-                  {error}
-                </p>
-              )}
-              <OrderSummary onConfirm={placeOrder} product={product} submitting={submitting} />
-            </div>
+            )}
+            <OrderSummary onConfirm={placeOrder} product={product} submitting={submitting} />
           </div>
-        )}
-      </main>
-    </div>
+        </div>
+      )}
+    </main>
   );
 }

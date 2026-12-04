@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ProductGrid } from '@/app/ui/product-grid';
 import type { ProductView } from '@/lib/types';
@@ -101,28 +102,16 @@ export default function ProductCatalog({
   }, [initialCategory, initialCountry]);
 
   return (
-    <section aria-labelledby="catalog-heading">
-      <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#77765d]">
-            The collection
-          </p>
-          <h2 className="font-serif text-3xl tracking-tight sm:text-4xl" id="catalog-heading">
-            Find something meaningful
-          </h2>
-        </div>
-        {!loading && !error && (
-          <p className="text-sm text-stone-500">
-            {products.length} {products.length === 1 ? 'piece' : 'pieces'}
-          </p>
-        )}
-      </div>
-
-      <form action="/products" className="mb-8 flex flex-wrap items-end gap-4" method="get">
-        <label className="grid gap-2 text-sm font-medium text-stone-700">
+    <section aria-label="Product catalog">
+      <form
+        action="/products"
+        className="mb-8 flex flex-wrap items-end gap-4 rounded-xl border border-line bg-surface p-5"
+        method="get"
+      >
+        <label className="grid gap-2 text-sm font-semibold text-ink">
           Category
           <select
-            className="min-w-48 rounded-lg border border-stone-300 bg-white px-3 py-2.5"
+            className="h-11 min-w-48 rounded-lg border border-line-strong bg-surface px-3 font-normal text-ink capitalize"
             defaultValue={initialCategory}
             name="category"
           >
@@ -134,10 +123,10 @@ export default function ProductCatalog({
             ))}
           </select>
         </label>
-        <label className="grid gap-2 text-sm font-medium text-stone-700">
+        <label className="grid gap-2 text-sm font-semibold text-ink">
           Country
           <select
-            className="min-w-48 rounded-lg border border-stone-300 bg-white px-3 py-2.5"
+            className="h-11 min-w-48 rounded-lg border border-line-strong bg-surface px-3 font-normal text-ink"
             defaultValue={initialCountry}
             name="country"
           >
@@ -150,24 +139,45 @@ export default function ProductCatalog({
           </select>
         </label>
         <button
-          className="rounded-full bg-[#173d34] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#24594c]"
+          className="inline-flex h-11 items-center justify-center rounded-lg bg-indigo px-6 font-semibold text-white transition-colors hover:bg-indigo-dark"
           type="submit"
         >
           Apply filters
         </button>
+        {(initialCategory || initialCountry) && (
+          <Link
+            className="inline-flex h-11 items-center font-semibold text-indigo hover:underline"
+            href="/products"
+          >
+            Clear filters
+          </Link>
+        )}
+        {!loading && !error && (
+          <p className="ml-auto self-center text-sm text-muted">
+            {products.length} {products.length === 1 ? 'piece' : 'pieces'}
+          </p>
+        )}
       </form>
 
       {filterError && (
-        <p className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <p
+          className="mb-5 rounded-lg border border-saffron/40 bg-saffron-tint p-4 text-sm text-ink"
+          role="status"
+        >
           {filterError}
         </p>
       )}
       {loading ? (
-        <p className="rounded-2xl border border-stone-200 bg-white p-8 text-stone-500">
-          Finding handmade pieces...
+        <p className="rounded-xl border border-line bg-surface p-8 text-muted" role="status">
+          Finding handmade pieces…
         </p>
       ) : error ? (
-        <p className="rounded-2xl border border-red-200 bg-red-50 p-6 text-red-800">{error}</p>
+        <p
+          className="rounded-lg border border-madder/30 bg-madder/5 p-4 text-sm font-medium text-madder"
+          role="alert"
+        >
+          {error}
+        </p>
       ) : (
         <ProductGrid
           products={products.map((product) => ({
@@ -180,9 +190,10 @@ export default function ProductCatalog({
             artisanName: product.artisanName,
           }))}
           emptyState={
-            <p className="rounded-2xl border border-stone-200 bg-white p-8 text-stone-600">
-              No products match these filters. Try another category or country.
-            </p>
+            <div className="flex flex-col items-start gap-2 rounded-xl border border-dashed border-line-strong bg-surface p-6">
+              <p className="font-semibold">No products match these filters</p>
+              <p className="text-muted">Try another category or country.</p>
+            </div>
           }
         />
       )}
