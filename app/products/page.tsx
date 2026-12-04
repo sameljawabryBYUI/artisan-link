@@ -1,5 +1,6 @@
 import AccountHeader from '@/components/AccountHeader';
 import ProductCatalog from '@/components/ProductCatalog';
+import { Suspense } from 'react';
 
 type ProductsPageProps = {
   searchParams: Promise<{
@@ -8,7 +9,24 @@ type ProductsPageProps = {
   }>;
 };
 
-export default async function ProductsPage({ searchParams }: ProductsPageProps) {
+export default function ProductsPage({ searchParams }: ProductsPageProps) {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#faf8f3] text-stone-900">
+          <AccountHeader />
+          <main className="mx-auto max-w-6xl px-6 py-12 text-stone-500 sm:px-10 sm:py-16">
+            Loading products...
+          </main>
+        </div>
+      }
+    >
+      <ProductsContent searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function ProductsContent({ searchParams }: ProductsPageProps) {
   const filters = await searchParams;
   const category = typeof filters.category === 'string' ? filters.category : '';
   const country = typeof filters.country === 'string' ? filters.country : '';
