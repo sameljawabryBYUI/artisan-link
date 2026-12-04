@@ -178,6 +178,36 @@ Protected routes use the app's session cookie. Artisan-only product actions veri
 - **Database/model consolidation:** The repository currently contains two MongoDB connection helpers (`lib/db.ts` and `lib/mongoose.ts`) and duplicate model directories (`lib/models/` and `models/`). Consolidating these into one implementation would reduce maintenance and merge conflicts. Tracked in [#35](https://github.com/sameljawabryBYUI/artisan-link/issues/35).
 - **Private-page metadata:** `/checkout/[productId]` needs a page title, and both `/checkout/[productId]` and `/orders` should be marked `noindex`. The `/orders` page already has a title, so issue [#34](https://github.com/sameljawabryBYUI/artisan-link/issues/34) should be updated to reflect the remaining work.
 
+## Lighthouse and CSS Overview Evidence
+
+Mobile Lighthouse scores vary by route; data-fetching pages score lower than the other tested pages.
+
+### Lighthouse (Mobile)
+
+| Category | Observed score |
+| --- | --- |
+| Performance | 76 on data-fetching product pages; 96+ on other tested pages |
+| Accessibility | 98–100 on most tested pages |
+| Best Practices | 100 |
+| SEO | 63–100, depending on the page |
+
+**Strongest and weakest categories:** Best Practices is strongest at 100, while SEO is weakest, ranging from 63 to 100 across tested pages.
+
+### CSS Overview (Color Contrast)
+
+**Audit date:** 2026-12-04
+
+| Check | Result | Status |
+| --- | --- | --- |
+| WCAG AA | 0 errors; all three flagged text elements pass AA. | Pass |
+| WCAG AAA | 3 text elements flagged at a 6.15:1 contrast ratio. | Needs attention |
+
+![CSS Overview report showing three text contrast flags](docs/screenshots/css-overview-contrast.png)
+
+**Finding:** The shared muted text color `#586274` affects multiple elements across pages and is responsible for the AAA contrast flags.
+
+**Next step:** Adjust the muted color and rerun CSS Overview to confirm the contrast issues are resolved before final submission.
+
 ## 🏷️ Page Metadata
 
 The root layout (`app/layout.tsx`) sets the site-wide metadata: the title pattern `%s | ArtisanLink`, the default description, `metadataBase` and the Open Graph and Twitter defaults. `app/opengraph-image.tsx` generates the link preview image for every page.
