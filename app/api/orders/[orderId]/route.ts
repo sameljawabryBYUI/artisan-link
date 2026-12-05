@@ -1,108 +1,80 @@
 import mongoose from 'mongoose';
-import { NextRequest, NextResponse } from 'next/server';
-import { connectToDatabase } from '@/lib/db';
+import { NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
-import Order from '@/lib/models/Order';
-import User from '@/lib/models/User';
+import { findAppUser, ORDER_POPULATE, serializeOrder, type PopulatedOrder } from '@/lib/orders';
+import type { OrderStatus } from '@/lib/types';
+import { OrderModel } from '@/models/Order';
+import { ProductModel } from '@/models/Product';
 
-const allowedStatuses = ['pending', 'shipped', 'completed'] as const;
+const allowedStatuses: readonly OrderStatus[] = ['pending', 'shipped', 'completed'];
 
-function isValidStatus(value: unknown): value is (typeof allowedStatuses)[number] {
-  return (
-    typeof value === 'string' && allowedStatuses.includes(value as (typeof allowedStatuses)[number])
-  );
+function isValidStatus(value: unknown): value is OrderStatus {
+  return typeof value === 'string' && allowedStatuses.includes(value as OrderStatus);
 }
 
-async function getAuthorizedOrder(
-  orderId: string,
-  userId: string,
-  access: 'either' | 'artisan' = 'either'
-) {
-  await connectToDatabase();
+/**
+ * Loads the order and works out how the signed-in user relates to it.
+ * Returns null when the order doesn't exist or belongs to someone else, so callers
+ * answer 404 either way and don't reveal which orders exist.
+ */
+async function loadOrderFor(orderId: string, userId: mongoose.Types.ObjectId) {
   if (!mongoose.isObjectIdOrHexString(orderId)) return null;
 
-  const order = await Order.findById(orderId).populate({
-    path: 'productId',
-    select: 'artisanId',
-  });
+  const order = await OrderModel.findById(orderId);
   if (!order) return null;
 
-  const buyerId = order.buyerId.toString();
-  const product = order.productId as unknown as { artisanId: mongoose.Types.ObjectId };
-  const isBuyer = buyerId === userId;
-  const isArtisan = product?.artisanId?.toString() === userId;
+  const isBuyer = order.buyerId.equals(userId);
+  const product = await ProductModel.findById(order.productId).select('artisanId').lean();
+  const isArtisan = Boolean(product?.artisanId.equals(userId));
 
   if (!isBuyer && !isArtisan) return null;
-  if (access === 'artisan' && !isArtisan) return null;
-  return order;
+  return { order, isBuyer, isArtisan };
 }
 
-export async function GET(
-  _request: NextRequest,
-  { params }: { params: Promise<{ orderId: string }> }
-) {
+async function requireAppUser() {
   const sessionUser = await getSessionUser();
   if (!sessionUser) {
-    return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+    return {
+      user: null,
+      response: NextResponse.json({ error: 'Authentication required.' }, { status: 401 }),
+    };
   }
-
-  await connectToDatabase();
-  const user = await User.findOne({ githubId: sessionUser.id }).select('_id role');
+  const user = await findAppUser(sessionUser);
   if (!user) {
-    return NextResponse.json({ error: 'An application account is required.' }, { status: 403 });
+    return {
+      user: null,
+      response: NextResponse.json(
+        { error: 'An application account is required.' },
+        { status: 403 }
+      ),
+    };
   }
-
-  const { orderId } = await params;
-  const order = await getAuthorizedOrder(orderId, user._id.toString());
-  if (!order) {
-    return NextResponse.json({ error: 'Order not found or access denied.' }, { status: 404 });
-  }
-
-  const populated = await order.populate({
-    path: 'productId',
-    populate: { path: 'artisanId', select: 'name' },
-  });
-  const product = populated.productId as unknown as {
-    _id: mongoose.Types.ObjectId;
-    title: string;
-    description: string;
-    price: number;
-    imageUrl?: string;
-    artisanId?: { name?: string };
-  } | null;
-
-  return NextResponse.json({
-    id: populated._id.toString(),
-    status: populated.status,
-    createdAt: populated.createdAt.toISOString(),
-    product: product
-      ? {
-          id: product._id.toString(),
-          title: product.title,
-          description: product.description,
-          price: product.price,
-          imageUrl: product.imageUrl ?? null,
-          artisanName: product.artisanId?.name ?? 'Artisan',
-        }
-      : null,
-  });
+  return { user, response: null };
 }
 
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: Promise<{ orderId: string }> }
-) {
-  const sessionUser = await getSessionUser();
-  if (!sessionUser) {
-    return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
-  }
+const notFound = () =>
+  NextResponse.json({ error: 'Order not found or access denied.' }, { status: 404 });
 
-  await connectToDatabase();
-  const user = await User.findOne({ githubId: sessionUser.id }).select('_id role');
-  if (!user || user.role !== 'artisan') {
-    return NextResponse.json({ error: 'Only artisans can update order status.' }, { status: 403 });
-  }
+/** GET: the order's buyer or the artisan who made the product. */
+export async function GET(_request: Request, ctx: RouteContext<'/api/orders/[orderId]'>) {
+  try {
+    const { user, response } = await requireAppUser();
+    if (!user) return response;
 
+    const { orderId } = await ctx.params;
+    const access = await loadOrderFor(orderId, user._id);
+    if (!access) return notFound();
+
+    const populated = await access.order.populate(ORDER_POPULATE);
+    return NextResponse.json(serializeOrder(populated.toObject() as unknown as PopulatedOrder));
+  } catch (error) {
+    console.error('Failed to retrieve order.', error);
+    return NextResponse.json({ error: 'Unable to retrieve the order.' }, { status: 500 });
+  }
+}
+
+/** PATCH { status }: only the artisan who made the product updates the status. */
+export async function PATCH(request: Request, ctx: RouteContext<'/api/orders/[orderId]'>) {
   let body: { status?: unknown };
   try {
     body = (await request.json()) as { status?: unknown };
@@ -116,17 +88,45 @@ export async function PATCH(
     );
   }
 
-  const { orderId } = await params;
-  const order = await getAuthorizedOrder(orderId, user._id.toString(), 'artisan');
-  if (!order) {
-    return NextResponse.json({ error: 'Order not found or access denied.' }, { status: 404 });
+  try {
+    const { user, response } = await requireAppUser();
+    if (!user) return response;
+
+    const { orderId } = await ctx.params;
+    const access = await loadOrderFor(orderId, user._id);
+    if (!access || !access.isArtisan) return notFound();
+
+    access.order.status = body.status;
+    await access.order.save();
+
+    return NextResponse.json({ id: access.order._id.toString(), status: access.order.status });
+  } catch (error) {
+    console.error('Failed to update order.', error);
+    return NextResponse.json({ error: 'Unable to update the order.' }, { status: 500 });
   }
+}
 
-  order.status = body.status;
-  await order.save();
+/** DELETE: the buyer cancels their own order while it is still pending. */
+export async function DELETE(_request: Request, ctx: RouteContext<'/api/orders/[orderId]'>) {
+  try {
+    const { user, response } = await requireAppUser();
+    if (!user) return response;
 
-  return NextResponse.json({
-    id: order._id.toString(),
-    status: order.status,
-  });
+    const { orderId } = await ctx.params;
+    const access = await loadOrderFor(orderId, user._id);
+    if (!access || !access.isBuyer) return notFound();
+
+    if (access.order.status !== 'pending') {
+      return NextResponse.json(
+        { error: 'Only orders that are still pending can be cancelled.' },
+        { status: 409 }
+      );
+    }
+
+    await access.order.deleteOne();
+    return new Response(null, { status: 204 });
+  } catch (error) {
+    console.error('Failed to cancel order.', error);
+    return NextResponse.json({ error: 'Unable to cancel the order.' }, { status: 500 });
+  }
 }

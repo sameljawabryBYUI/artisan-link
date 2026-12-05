@@ -1,66 +1,52 @@
 import mongoose from 'mongoose';
-import { NextRequest, NextResponse } from 'next/server';
-import { connectToDatabase } from '@/lib/db';
-import Order from '@/lib/models/Order';
+import { NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
+import { findAppUser, ORDER_POPULATE, serializeOrder, type PopulatedOrder } from '@/lib/orders';
+import { OrderModel } from '@/models/Order';
 import { ProductModel } from '@/models/Product';
-import User from '@/lib/models/User';
 
-export async function GET() {
+/**
+ * GET /api/orders            → the signed-in user's purchases ("My orders").
+ * GET /api/orders?view=sales → orders for the signed-in artisan's products ("Orders received").
+ */
+export async function GET(request: Request) {
   const sessionUser = await getSessionUser();
   if (!sessionUser) {
     return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
   }
 
-  await connectToDatabase();
-  const user = await User.findOne({ githubId: sessionUser.id }).select('_id role');
-  if (!user) {
-    return NextResponse.json({ error: 'An application account is required.' }, { status: 403 });
+  try {
+    const user = await findAppUser(sessionUser);
+    if (!user) {
+      return NextResponse.json({ error: 'An application account is required.' }, { status: 403 });
+    }
+
+    const view = new URL(request.url).searchParams.get('view');
+    let filter: Record<string, unknown>;
+    if (view === 'sales') {
+      if (user.role !== 'artisan') {
+        return NextResponse.json({ error: 'Artisan access required.' }, { status: 403 });
+      }
+      const productIds = await ProductModel.find({ artisanId: user._id }).distinct('_id');
+      filter = { productId: { $in: productIds } };
+    } else {
+      filter = { buyerId: user._id };
+    }
+
+    const orders = await OrderModel.find(filter)
+      .sort({ createdAt: -1 })
+      .populate(ORDER_POPULATE)
+      .lean<PopulatedOrder[]>();
+
+    return NextResponse.json(orders.map(serializeOrder));
+  } catch (error) {
+    console.error('Failed to list orders.', error);
+    return NextResponse.json({ error: 'Unable to list orders.' }, { status: 500 });
   }
-
-  const orderFilter =
-    user.role === 'buyer'
-      ? { buyerId: user._id }
-      : { productId: { $in: await ProductModel.find({ artisanId: user._id }).distinct('_id') } };
-  const orders = await Order.find(orderFilter)
-    .sort({ createdAt: -1 })
-    .populate({
-      path: 'productId',
-      populate: { path: 'artisanId', select: 'name' },
-    })
-    .lean();
-
-  return NextResponse.json(
-    orders.map((order) => {
-      const product = order.productId as unknown as {
-        _id: mongoose.Types.ObjectId;
-        title: string;
-        description: string;
-        price: number;
-        imageUrl?: string;
-        artisanId?: { name?: string };
-      } | null;
-
-      return {
-        id: order._id.toString(),
-        status: order.status,
-        createdAt: order.createdAt.toISOString(),
-        product: product
-          ? {
-              id: product._id.toString(),
-              title: product.title,
-              description: product.description,
-              price: product.price,
-              imageUrl: product.imageUrl ?? null,
-              artisanName: product.artisanId?.name ?? 'Artisan',
-            }
-          : null,
-      };
-    })
-  );
 }
 
-export async function POST(request: NextRequest) {
+/** POST /api/orders { productId } → any signed-in user orders a product that isn't their own. */
+export async function POST(request: Request) {
   const sessionUser = await getSessionUser();
   if (!sessionUser) {
     return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
@@ -77,22 +63,29 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'A valid productId is required.' }, { status: 400 });
   }
 
-  await connectToDatabase();
-  const buyer = await User.findOne({ githubId: sessionUser.id, role: 'buyer' });
-  if (!buyer) {
-    return NextResponse.json({ error: 'Buyer account is required.' }, { status: 403 });
+  try {
+    const user = await findAppUser(sessionUser);
+    if (!user) {
+      return NextResponse.json({ error: 'An application account is required.' }, { status: 403 });
+    }
+
+    const product = await ProductModel.findById(body.productId).select('_id artisanId').lean();
+    if (!product) {
+      return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
+    }
+    if (product.artisanId.equals(user._id)) {
+      return NextResponse.json({ error: "You can't order your own product." }, { status: 400 });
+    }
+
+    const order = await OrderModel.create({
+      buyerId: user._id,
+      productId: product._id,
+      status: 'pending',
+    });
+
+    return NextResponse.json({ id: order._id.toString() }, { status: 201 });
+  } catch (error) {
+    console.error('Failed to create order.', error);
+    return NextResponse.json({ error: 'Unable to place the order.' }, { status: 500 });
   }
-
-  const product = await ProductModel.findById(body.productId).select('_id');
-  if (!product) {
-    return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
-  }
-
-  const order = await Order.create({
-    buyerId: buyer._id,
-    productId: product._id,
-    status: 'pending',
-  });
-
-  return NextResponse.json({ id: order._id.toString() }, { status: 201 });
 }

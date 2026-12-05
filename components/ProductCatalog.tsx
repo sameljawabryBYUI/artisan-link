@@ -102,7 +102,11 @@ export default function ProductCatalog({
   }, [initialCategory, initialCountry]);
 
   return (
-    <section aria-label="Product catalog">
+    <section aria-labelledby="catalog-heading">
+      {/* Keeps headings in order (h1 page title → h2 → h3 product cards) for screen readers. */}
+      <h2 id="catalog-heading" className="sr-only">
+        Product catalog
+      </h2>
       <form
         action="/products"
         className="mb-8 flex flex-wrap items-end gap-4 rounded-xl border border-line bg-surface p-5"

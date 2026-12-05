@@ -79,5 +79,4 @@ const ProductSchema = new Schema<Product>(
 );
 
 export const ProductModel =
-  (models.Product as Model<Product> | undefined) ??
-  model<Product>('Product', ProductSchema);
+  (models.Product as Model<Product> | undefined) ?? model<Product>('Product', ProductSchema);

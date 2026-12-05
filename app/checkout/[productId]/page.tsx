@@ -1,5 +1,13 @@
-import Checkout from '@/components/Checkout';
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
+import Checkout from '@/components/Checkout';
+
+export const metadata: Metadata = {
+  title: 'Checkout',
+  description: 'Review your handmade piece and send your order to the artisan.',
+  // Private, per-user page: keep it out of search results.
+  robots: { index: false, follow: false },
+};
 
 export default function CheckoutPage({ params }: { params: Promise<{ productId: string }> }) {
   return (
