@@ -12,6 +12,12 @@ const STATUS_OPTIONS: { value: OrderStatus; label: string }[] = [
   { value: 'completed', label: 'Completed' },
 ];
 
+function getAvailableStatuses(currentStatus: OrderStatus): OrderStatus[] {
+  if (currentStatus === 'pending') return ['pending', 'shipped'];
+  if (currentStatus === 'shipped') return ['shipped', 'completed'];
+  return ['completed'];
+}
+
 /** "Orders received": orders for the signed-in artisan's products, with status updates. */
 export default function SalesOrderList() {
   const { orders, loading, error, updateOrder } = useOrders('sales');
@@ -78,6 +84,7 @@ function StatusForm({
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const selectId = `order-status-${order.id}`;
+  const availableStatuses = getAvailableStatuses(order.status as OrderStatus);
 
   async function save() {
     setSaving(true);
@@ -113,11 +120,13 @@ function StatusForm({
           onChange={(event) => setStatus(event.currentTarget.value as OrderStatus)}
           className="h-10 min-w-52 rounded-lg border border-line-strong bg-surface px-3 font-normal text-ink"
         >
-          {STATUS_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
+          {STATUS_OPTIONS.filter((option) => availableStatuses.includes(option.value)).map(
+            (option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            )
+          )}
         </select>
       </label>
       <button

@@ -12,6 +12,14 @@ function isValidStatus(value: unknown): value is OrderStatus {
   return typeof value === 'string' && allowedStatuses.includes(value as OrderStatus);
 }
 
+function isValidTransition(currentStatus: string, nextStatus: OrderStatus) {
+  return (
+    currentStatus === nextStatus ||
+    (currentStatus === 'pending' && nextStatus === 'shipped') ||
+    (currentStatus === 'shipped' && nextStatus === 'completed')
+  );
+}
+
 /**
  * Loads the order and works out how the signed-in user relates to it.
  * Returns null when the order doesn't exist or belongs to someone else, so callers
@@ -96,10 +104,28 @@ export async function PATCH(request: Request, ctx: RouteContext<'/api/orders/[or
     const access = await loadOrderFor(orderId, user._id);
     if (!access || !access.isArtisan) return notFound();
 
-    access.order.status = body.status;
-    await access.order.save();
+    if (!isValidTransition(access.order.status, body.status)) {
+      return NextResponse.json(
+        { error: 'The order status can only move from pending to shipped to completed.' },
+        { status: 409 }
+      );
+    }
 
-    return NextResponse.json({ id: access.order._id.toString(), status: access.order.status });
+    if (access.order.status !== body.status) {
+      const updated = await OrderModel.findOneAndUpdate(
+        { _id: access.order._id, status: access.order.status },
+        { $set: { status: body.status } },
+        { new: true }
+      );
+      if (!updated) {
+        return NextResponse.json(
+          { error: 'The order status changed before this update could be saved.' },
+          { status: 409 }
+        );
+      }
+    }
+
+    return NextResponse.json({ id: access.order._id.toString(), status: body.status });
   } catch (error) {
     console.error('Failed to update order.', error);
     return NextResponse.json({ error: 'Unable to update the order.' }, { status: 500 });
@@ -116,14 +142,18 @@ export async function DELETE(_request: Request, ctx: RouteContext<'/api/orders/[
     const access = await loadOrderFor(orderId, user._id);
     if (!access || !access.isBuyer) return notFound();
 
-    if (access.order.status !== 'pending') {
+    const cancelled = await OrderModel.findOneAndDelete({
+      _id: access.order._id,
+      buyerId: user._id,
+      status: 'pending',
+    });
+    if (!cancelled) {
       return NextResponse.json(
         { error: 'Only orders that are still pending can be cancelled.' },
         { status: 409 }
       );
     }
 
-    await access.order.deleteOne();
     return new Response(null, { status: 204 });
   } catch (error) {
     console.error('Failed to cancel order.', error);
