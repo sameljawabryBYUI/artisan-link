@@ -53,7 +53,7 @@ export default function Checkout({ productId }: { productId: string }) {
       const result = (await response.json()) as { error?: string };
       if (!response.ok) {
         if (response.status === 401) {
-          throw new Error('Sign in with a buyer account before placing an order.');
+          throw new Error('Sign in with GitHub before placing an order.');
         }
         throw new Error(result.error || 'Your order could not be placed.');
       }
@@ -107,7 +107,7 @@ export default function Checkout({ productId }: { productId: string }) {
               and payment details.
             </p>
             <p className="mt-6 text-sm text-muted">
-              You must be signed in with a buyer account to place an order.
+              You need to be signed in to place an order. You can&apos;t order your own products.
             </p>
           </section>
           <div>

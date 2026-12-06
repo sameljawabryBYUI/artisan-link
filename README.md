@@ -151,32 +151,38 @@ The user object has `id` (GitHub id, the same value as `githubId` in MongoDB), `
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | "GitHub sign-in is not set up on this server yet"             | `GITHUB_CLIENT_ID` or `GITHUB_CLIENT_SECRET` is missing; restart `npm run dev` after adding them                                                                       |
 | "We signed you in with GitHub but couldn't save your account" | Check `MONGODB_URI`. If the terminal says `querySrv ECONNREFUSED` (common on Windows), use Atlas's standard `mongodb://` connection string instead of `mongodb+srv://` |
-| Product API answers `403 Artisan access required`             | Your user's `role` is `buyer`. Set it to `artisan` in MongoDB (`artisanLink` → `users`)                                                                                |
+| Product API answers `403 Artisan access required`             | Your account is still a buyer. Open `/dashboard/products` and click **Start selling** to become an artisan                                                             |
 
 ## API Notes
 
 The API is implemented with Next.js Route Handlers and uses MongoDB for product and order data. Product and catalog reads are public; write operations require the appropriate signed-in role.
 
-| Route | Methods | Access | Purpose |
-| --- | --- | --- | --- |
-| `/api/categories` | `GET` | Public | List product categories. |
-| `/api/countries` | `GET` | Public | List countries represented by products. |
-| `/api/products` | `GET` | Public | List products; optionally filter with `category` and `country` query parameters. |
-| `/api/products` | `POST` | Artisan | Create a product listing. |
-| `/api/products/[productId]` | `GET` | Public | Retrieve a product. |
-| `/api/products/[productId]` | `PATCH`, `DELETE` | Owning artisan | Update or delete a product listing. |
-| `/api/products/mine` | `GET` | Artisan | List the signed-in artisan's products. |
-| `/api/orders` | `GET` | Signed-in user | List the buyer's orders or the artisan's orders for their products. |
-| `/api/orders` | `POST` | Buyer | Create an order for a product. |
-| `/api/orders/[orderId]` | `GET` | Order's buyer or product's artisan | Retrieve an order. |
-| `/api/orders/[orderId]` | `PATCH` | Owning artisan | Update an order's status. |
+| Route                       | Methods           | Access                             | Purpose                                                                          |
+| --------------------------- | ----------------- | ---------------------------------- | -------------------------------------------------------------------------------- |
+| `/api/categories`           | `GET`             | Public                             | List product categories.                                                         |
+| `/api/countries`            | `GET`             | Public                             | List countries represented by products.                                          |
+| `/api/products`             | `GET`             | Public                             | List products; optionally filter with `category` and `country` query parameters. |
+| `/api/products`             | `POST`            | Artisan                            | Create a product listing.                                                        |
+| `/api/products/[productId]` | `GET`             | Public                             | Retrieve a product.                                                              |
+| `/api/products/[productId]` | `PATCH`, `DELETE` | Owning artisan                     | Update or delete a product listing.                                              |
+| `/api/products/mine`        | `GET`             | Artisan                            | List the signed-in artisan's products.                                           |
+| `/api/orders`               | `GET`             | Signed-in user                     | List the signed-in user's purchases ("My orders").                               |
+| `/api/orders?view=sales`    | `GET`             | Artisan                            | List orders placed for the signed-in artisan's products ("Orders received").     |
+| `/api/orders`               | `POST`            | Signed-in user                     | Order a product. Artisans can buy too, but not their own products (`400`).       |
+| `/api/orders/[orderId]`     | `GET`             | Order's buyer or product's artisan | Retrieve an order.                                                               |
+| `/api/orders/[orderId]`     | `PATCH`           | Product's artisan                  | Update an order's status: `pending`, `shipped` or `completed`.                   |
+| `/api/orders/[orderId]`     | `DELETE`          | Order's buyer                      | Cancel an order while it is still `pending` (`409` otherwise).                   |
 
-Protected routes use the app's session cookie. Artisan-only product actions verify both the artisan role and product ownership. Order access is limited to the buyer or the artisan who owns the ordered product.
+Protected routes use the app's session cookie. Artisan-only product actions verify both the artisan role and product ownership. Order access is limited to the buyer or the artisan who owns the ordered product; anyone else gets `404`, so order IDs aren't revealed.
+
+The role only controls selling: every signed-in user can browse and buy, and `artisan` additionally unlocks the dashboard (`/dashboard/products` and `/dashboard/orders`).
 
 ## Known Issues and Opportunities
 
-- **Database/model consolidation:** The repository currently contains two MongoDB connection helpers (`lib/db.ts` and `lib/mongoose.ts`) and duplicate model directories (`lib/models/` and `models/`). Consolidating these into one implementation would reduce maintenance and merge conflicts. Tracked in [#35](https://github.com/sameljawabryBYUI/artisan-link/issues/35).
-- **Private-page metadata:** `/checkout/[productId]` needs a page title, and both `/checkout/[productId]` and `/orders` should be marked `noindex`. The `/orders` page already has a title, so issue [#34](https://github.com/sameljawabryBYUI/artisan-link/issues/34) should be updated to reflect the remaining work.
+- **Product images aren't uploaded yet:** the product form previews a photo but doesn't store it, so products show a category illustration ("Photo coming soon"). The API already accepts an `imageUrl`; the planned fix uploads files to Vercel Blob and saves the returned URL.
+- **Categories are free text:** artisans type the category, so similar values ("textile", "textiles") can appear as separate filters. A fixed list shared by the form and the API would keep the catalog filters clean (FR-006).
+- **No online payment:** placing an order reserves the piece; the artisan and buyer arrange payment and delivery directly (WhatsApp or email). This is intentional for the current scope.
+- **Resolved:** duplicate database helpers and models were consolidated into `lib/mongoose.ts` and `models/` ([#35](https://github.com/sameljawabryBYUI/artisan-link/issues/35)), and the private checkout and orders pages now have titles and are marked `noindex` ([#34](https://github.com/sameljawabryBYUI/artisan-link/issues/34)). The unused NextAuth setup was removed.
 
 ## Lighthouse and CSS Overview Evidence
 
@@ -184,29 +190,37 @@ Mobile Lighthouse scores vary by route; data-fetching pages score lower than the
 
 ### Lighthouse (Mobile)
 
-| Category | Observed score |
-| --- | --- |
-| Performance | 76 on data-fetching product pages; 96+ on other tested pages |
-| Accessibility | 98–100 on most tested pages |
-| Best Practices | 100 |
-| SEO | 63–100, depending on the page |
+| Category       | Observed score                                               |
+| -------------- | ------------------------------------------------------------ |
+| Performance    | 76 on data-fetching product pages; 96+ on other tested pages |
+| Accessibility  | 98–100 on most tested pages                                  |
+| Best Practices | 100                                                          |
+| SEO            | 63–100, depending on the page                                |
 
-**Strongest and weakest categories:** Best Practices is strongest at 100, while SEO is weakest, ranging from 63 to 100 across tested pages.
+**Strongest and weakest categories:** Best Practices is strongest at 100, while SEO is weakest, ranging from 63 to 100 across tested pages. The lower SEO scores come from private pages (the dashboard, checkout and orders), which are intentionally marked `noindex`; the public pages we tested score 100.
+
+A follow-up mobile run on the live site in incognito mode (2026-12-05) scored:
+
+| Page        | Performance | Accessibility                                 | Best Practices | SEO |
+| ----------- | ----------- | --------------------------------------------- | -------------- | --- |
+| `/`         | 97          | 100                                           | 100            | 100 |
+| `/products` | 91          | 98 (heading order; fixed in the next release) | 100            | 100 |
+| `/login`    | 97          | 100                                           | 100            | 100 |
 
 ### CSS Overview (Color Contrast)
 
 **Audit date:** 2026-12-04
 
-| Check | Result | Status |
-| --- | --- | --- |
-| WCAG AA | 0 errors; all three flagged text elements pass AA. | Pass |
-| WCAG AAA | 3 text elements flagged at a 6.15:1 contrast ratio. | Needs attention |
+| Check    | Result                                              | Status                      |
+| -------- | --------------------------------------------------- | --------------------------- |
+| WCAG AA  | 0 errors; all three flagged text elements pass AA.  | Pass                        |
+| WCAG AAA | 3 text elements flagged at a 6.15:1 contrast ratio. | Optional (AA is the target) |
 
 ![CSS Overview report showing three text contrast flags](docs/screenshots/css-overview-contrast.png)
 
 **Finding:** The shared muted text color `#586274` affects multiple elements across pages and is responsible for the AAA contrast flags.
 
-**Next step:** Adjust the muted color and rerun CSS Overview to confirm the contrast issues are resolved before final submission.
+**Decision:** Keep `#586274`. At 6.15:1 it passes WCAG AA (4.5:1) for all text, which is the project's target, and it is the shared `muted` design token, so changing it would shift the palette on every page. AAA (7:1) is optional.
 
 ## 🏷️ Page Metadata
 

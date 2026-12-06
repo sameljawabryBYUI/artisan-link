@@ -4,6 +4,8 @@ import OrderList from '@/components/orders/OrderList';
 export const metadata: Metadata = {
   title: 'My orders',
   description: 'Keep track of the handmade pieces you have ordered on ArtisanLink.',
+  // Private, per-user page: keep it out of search results.
+  robots: { index: false, follow: false },
 };
 
 export default function OrdersPage() {

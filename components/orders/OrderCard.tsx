@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import type { ReactNode } from 'react';
 import { ProductPlaceholder } from '@/app/ui/product-placeholder';
 import type { OrderView } from '@/lib/types';
 import OrderStatusBadge from '@/components/orders/OrderStatusBadge';
@@ -10,7 +11,15 @@ function formatPrice(price: number) {
   }).format(price);
 }
 
-export default function OrderCard({ order }: { order: OrderView }) {
+type OrderCardProps = {
+  order: OrderView;
+  /** "buyer" in My orders (shows the artisan), "artisan" in Orders received (shows the buyer). */
+  perspective?: 'buyer' | 'artisan';
+  /** Buttons or controls shown at the bottom of the card. */
+  actions?: ReactNode;
+};
+
+export default function OrderCard({ order, perspective = 'buyer', actions }: OrderCardProps) {
   const createdAt = new Date(order.createdAt);
 
   return (
@@ -26,7 +35,11 @@ export default function OrderCard({ order }: { order: OrderView }) {
             unoptimized
           />
         ) : (
-          <ProductPlaceholder title={order.product?.title} showLabel={false} />
+          <ProductPlaceholder
+            category={order.product?.category}
+            title={order.product?.title}
+            showLabel={false}
+          />
         )}
       </div>
       <div className="flex flex-col justify-center">
@@ -47,9 +60,11 @@ export default function OrderCard({ order }: { order: OrderView }) {
           {order.product?.title || 'Product no longer available'}
         </h2>
         <p className="mt-1 text-sm text-muted">
-          {order.product?.artisanName
-            ? `by ${order.product.artisanName}`
-            : 'Artisan information unavailable'}
+          {perspective === 'artisan'
+            ? `Ordered by ${order.buyerName ?? 'a buyer'}`
+            : order.product?.artisanName
+              ? `by ${order.product.artisanName}`
+              : 'Artisan information unavailable'}
         </p>
         <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
           <p className="text-sm text-muted">Order #{order.id.slice(-8)}</p>
@@ -57,6 +72,7 @@ export default function OrderCard({ order }: { order: OrderView }) {
             <p className="font-semibold tabular-nums">{formatPrice(order.product.price)}</p>
           )}
         </div>
+        {actions && <div className="mt-4 border-t border-line pt-4">{actions}</div>}
       </div>
     </article>
   );
